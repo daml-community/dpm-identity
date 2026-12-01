@@ -1,0 +1,40 @@
+name: audit keys
+
+# pull_request_target runs this workflow, and the script, as they are on the
+# base branch, so a pull request can't change the check that runs on it. The
+# pull request is checked out only as data: nothing from it is run.
+on:
+  pull_request_target:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Audits are signed with current keys
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the base branch
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out the pull request
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pull-request
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the changed audit reports and audit revocations
+        working-directory: pull-request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ../base/ci/check-audit-keys.sh "$BASE_SHA"
